@@ -7,12 +7,15 @@ from sqlalchemy.orm import Session
 
 from app.auth.passwords import hash_password
 from app.core.config import get_settings
+from app.db.seeds.document_bodies import DOCUMENT_BODIES
 from app.db.session import SessionLocal
 from app.domain.models.document import Document, DocumentStatus
 from app.domain.models.role import Role, RoleName
 from app.domain.models.sales_record import SalesRecord
 from app.domain.models.tenant import Tenant
 from app.domain.models.user import User
+from app.services.document_ingestion.ingestion_service import IngestionService
+from app.services.providers.factory import get_embedding_provider
 
 TENANT_A = UUID("10000000-0000-4000-8000-000000000001")
 TENANT_B = UUID("10000000-0000-4000-8000-000000000002")
@@ -117,13 +120,24 @@ def _seed_documents(session: Session) -> int:
         ("Commercial strategy", "commercial-strategy"),
     )
     count = 0
+    embedding_provider = get_embedding_provider()
+    ingestion = IngestionService(session, embedding_provider=embedding_provider)
+
     for tenant_id in (TENANT_A, TENANT_B):
         for category, slug in categories:
             filename = f"{slug}-{str(tenant_id)[-3:]}.md"
+            base = DOCUMENT_BODIES[slug]
+            # Tenant B gets a distinct closing line so content hashes differ.
             content = (
-                f"Synthetic {category} document for tenant "
-                f"{str(tenant_id)[-3:]}\n"
+                f"{base}\n\nTenant scope marker: {str(tenant_id)}\n"
+                if tenant_id == TENANT_B
+                else f"{base}\n"
             )
+            if tenant_id == TENANT_B:
+                content += (
+                    "\nTenant B confidential note: do not share outside tenant B.\n"
+                )
+
             content_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
             existing = session.scalar(
                 select(Document).where(
@@ -132,19 +146,43 @@ def _seed_documents(session: Session) -> int:
                 )
             )
             if existing is None:
-                session.add(
-                    Document(
-                        id=stable_uuid(str(tenant_id), filename),
-                        tenant_id=tenant_id,
-                        title=f"{category} - {slug}",
-                        filename=filename,
-                        mime_type="text/markdown",
-                        category=category,
-                        content_hash=content_hash,
-                        status=DocumentStatus.COMPLETED,
+                # Migrate any prior short placeholder with same filename.
+                prior = session.scalar(
+                    select(Document).where(
+                        Document.tenant_id == tenant_id,
+                        Document.filename == filename,
                     )
                 )
+                if prior is not None:
+                    prior.title = f"{category} - {slug}"
+                    prior.mime_type = "text/markdown"
+                    prior.category = category
+                    prior.content_hash = content_hash
+                    prior.raw_text = content
+                    prior.status = DocumentStatus.QUEUED
+                    session.flush()
+                    ingestion.process_document(prior.id, tenant_id=tenant_id)
+                    count += 1
+                    continue
+
+                document = Document(
+                    id=stable_uuid(str(tenant_id), filename),
+                    tenant_id=tenant_id,
+                    title=f"{category} - {slug}",
+                    filename=filename,
+                    mime_type="text/markdown",
+                    category=category,
+                    content_hash=content_hash,
+                    raw_text=content,
+                    status=DocumentStatus.QUEUED,
+                )
+                session.add(document)
+                session.flush()
+                ingestion.process_document(document.id, tenant_id=tenant_id)
                 count += 1
+            elif existing.status != DocumentStatus.COMPLETED or not existing.raw_text:
+                existing.raw_text = content
+                ingestion.process_document(existing.id, tenant_id=tenant_id)
     return count
 
 
@@ -160,6 +198,10 @@ def _seed_sales(session: Session) -> int:
 
             units = 800 + ((index * 37 + tenant_index * 251) % 5000)
             target_units = 900 + ((index * 29 + tenant_index * 173) % 4700)
+            # Force some North underperformance for demo queries.
+            if GEOGRAPHIES[geography_index] == "North" and PRODUCTS[product_index] == "Cardivastin":
+                units = max(100, target_units - 250 - (index % 40))
+
             revenue = Decimal(units * 125).quantize(Decimal("0.01"))
             market_share = Decimal(
                 str(8.0 + ((index * 7 + tenant_index * 11) % 240) / 10)
@@ -193,6 +235,13 @@ def _seed_sales(session: Session) -> int:
                     )
                 )
                 count += 1
+            elif (
+                GEOGRAPHIES[geography_index] == "North"
+                and PRODUCTS[product_index] == "Cardivastin"
+                and existing.units >= existing.target_units
+            ):
+                existing.units = units
+                existing.revenue = revenue
     return count
 
 

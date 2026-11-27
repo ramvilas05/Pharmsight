@@ -3,6 +3,7 @@ from app.domain.models.conversation import Conversation
 from app.domain.models.document import Document
 from app.domain.models.embedding import Embedding
 from app.domain.models.ingestion_job import IngestionJob
+from app.domain.models.message import Message
 from app.domain.models.role import Role, RoleName
 from app.domain.models.sales_record import SalesRecord
 from app.domain.models.tenant import Tenant
@@ -14,6 +15,7 @@ __all__ = [
     "Document",
     "Embedding",
     "IngestionJob",
+    "Message",
     "Role",
     "RoleName",
     "SalesRecord",

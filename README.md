@@ -1,62 +1,74 @@
 # Pharmsight MVP
 
-## Environment
+AI-powered pharma intelligence demo: tenant-scoped document RAG, allowlisted sales analytics, and an explicit query router. FastAPI serves the API and the React build. PostgreSQL with pgvector stores relational data and embeddings.
 
-Copy `.env.example` to `.env` and replace all demo placeholders before startup.
-Never commit `.env` or real credentials.
+## Setup
 
-Required variables:
+Copy `.env.example` to `.env`. Demo passwords live only in environment variables. Do not commit real credentials.
 
-- `DATABASE_URL`
-- `JWT_SECRET_KEY`
-- `JWT_ALGORITHM`
-- `JWT_EXPIRE_MINUTES`
-- `JWT_ISSUER`
-- `DEMO_PASSWORD_TENANT_A_ADMIN`
-- `DEMO_PASSWORD_TENANT_A_USER`
-- `DEMO_PASSWORD_TENANT_B_ADMIN`
-- `DEMO_PASSWORD_TENANT_B_USER`
-
-## Development setup
-
-Backend:
-
-```bash
-cd backend
-uv sync
-uv run uvicorn app.main:app --reload
-```
-
-Frontend:
-
-```bash
-cd frontend
-npm ci
-npm run build
-npm run dev
-```
-
-Docker:
+Default `PROVIDER_MODE=deterministic` runs without an OpenAI key. Set `PROVIDER_MODE=openai` and `OPENAI_API_KEY` to call a compatible embeddings and chat API. The default embedding model name is `text-embedding-3-small`.
 
 ```bash
 docker compose up --build
 ```
 
-The Compose stack uses `pgvector/pgvector:pg16`, runs migrations, and executes the idempotent seed before FastAPI starts.
+Compose starts `pgvector/pgvector:pg16`, applies migrations, and seeds two tenants before the API listens on port 8000.
 
-## Database commands
+Local development:
 
 ```bash
 cd backend
+uv sync
 uv run alembic upgrade head
 uv run python -m app.db.seeds
+uv run uvicorn app.main:app --reload
 ```
 
-## Demo accounts
+```bash
+cd frontend
+npm ci
+npm run dev
+```
 
-Each tenant has an Admin and Business User:
+OpenAPI is at `http://127.0.0.1:8000/docs`.
 
-- Tenant A: `tenant-a-admin`, `tenant-a-user`
-- Tenant B: `tenant-b-admin`, `tenant-b-user`
+## Demo identities
 
-Passwords are configured only through `DEMO_PASSWORD_*` environment variables. The README does not contain password values.
+| Tenant | Admin | Business user |
+|---|---|---|
+| Tenant A | `tenant-a-admin` | `tenant-a-user` |
+| Tenant B | `tenant-b-admin` | `tenant-b-user` |
+
+Passwords are `DEMO_PASSWORD_*` values from `.env`.
+
+## What the app does
+
+- Admin upload of PDF, TXT, or Markdown, with status, content-hash dedupe, and bounded retry
+- Seeded market research, competitor, performance, industry, and strategy documents, chunked and embedded per tenant
+- Questions API routes to document retrieval, allowlisted analytics, both, clarification, or rejection
+- Chat UI shows citations, analytics evidence, loading, and errors
+- Business users can query but cannot upload
+
+Analytics never executes model-written SQL. Tools are `highest_growth`, `underperforming_geographies`, `month_on_month_revenue`, `top_market_share`, and `therapeutic_area_comparison`.
+
+## Design choices
+
+Chunking uses overlapping character windows (`CHUNK_SIZE` 800, `CHUNK_OVERLAP` 120) so a passage stays readable while boundary sentences appear in the next chunk. Embeddings default to the small OpenAI model name and, without a key, a deterministic hashed bag-of-words vector of the same dimension so tests and the local demo stay offline. pgvector keeps tenant metadata and vectors in one database.
+
+Routing is one typed classifier plus an orchestrator. Separate agents are unnecessary: authorization, retrieval filters, and numeric calculations stay in application code.
+
+## Evaluation
+
+```bash
+cd backend
+uv run python -m tests.evaluation.run_eval
+```
+
+The runner writes `docs/evaluation-results.json` for ten questions covering documents, analytics, combined analysis, insufficient evidence, unauthorized access, and prompt injection.
+
+## Tests
+
+```bash
+cd backend
+uv run pytest
+```

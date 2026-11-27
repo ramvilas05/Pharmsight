@@ -2,17 +2,19 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
+from app.core.config import get_settings
 from app.main import app
 
 
 def test_auth_flow_against_seeded_database():
     client = TestClient(app)
+    settings = get_settings()
     try:
         login = client.post(
             "/api/auth/login",
             json={
                 "username": "tenant-a-admin",
-                "password": "tenant-a-admin-pass",
+                "password": settings.demo_password_tenant_a_admin.get_secret_value(),
             },
         )
     except OperationalError:

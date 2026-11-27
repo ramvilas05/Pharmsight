@@ -7,10 +7,10 @@ os.environ.setdefault(
     "postgresql+psycopg://test:test@localhost/test",
 )
 os.environ.setdefault("JWT_SECRET_KEY", "a" * 32)
-os.environ.setdefault("DEMO_PASSWORD_TENANT_A_ADMIN", "tenant-a-admin-pass")
-os.environ.setdefault("DEMO_PASSWORD_TENANT_A_USER", "tenant-a-user-pass")
-os.environ.setdefault("DEMO_PASSWORD_TENANT_B_ADMIN", "tenant-b-admin-pass")
-os.environ.setdefault("DEMO_PASSWORD_TENANT_B_USER", "tenant-b-user-pass")
+os.environ.setdefault("DEMO_PASSWORD_TENANT_A_ADMIN", "admin1")
+os.environ.setdefault("DEMO_PASSWORD_TENANT_A_USER", "user1")
+os.environ.setdefault("DEMO_PASSWORD_TENANT_B_ADMIN", "admin1")
+os.environ.setdefault("DEMO_PASSWORD_TENANT_B_USER", "user1")
 
 from app.main import app
 

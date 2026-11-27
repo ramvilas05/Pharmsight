@@ -11,6 +11,7 @@ from app.domain.models import (  # noqa: F401
     document,
     embedding,
     ingestion_job,
+    message,
     role,
     sales_record,
     tenant,

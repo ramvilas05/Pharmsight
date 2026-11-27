@@ -6,14 +6,16 @@ RUN npm ci
 COPY frontend/ .
 RUN npm run build
 
-FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim AS backend
+FROM python:3.12-slim-bookworm
 
 WORKDIR /app
-ENV UV_HTTP_TIMEOUT=300
-COPY backend/pyproject.toml backend/uv.lock ./
-RUN uv sync --locked --no-dev
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/opt/pydeps:/app
+
+COPY docker/python-packages /opt/pydeps
 COPY backend/app ./app
+COPY backend/alembic.ini ./alembic.ini
 COPY --from=frontend-build /workspace/frontend/dist ./frontend/dist
 
 EXPOSE 8000
-CMD ["sh", "-c", "uv run --locked alembic upgrade head && uv run --locked python -m app.db.seeds && uv run --locked uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "python -m alembic upgrade head && python -m app.db.seeds && python -m uvicorn app.main:app --host 0.0.0.0 --port 8000"]
