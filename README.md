@@ -1,5 +1,8 @@
 # Pharmsight MVP
 
+Implementation verification and the PDF/plan cross-check are documented in
+[docs/implementation-verification.md](docs/implementation-verification.md).
+
 AI-powered pharma intelligence demo: tenant-scoped document RAG, allowlisted sales analytics, and an explicit query router. FastAPI serves the API and the React build. PostgreSQL with pgvector stores relational data and embeddings.
 
 ## Setup
@@ -65,6 +68,17 @@ uv run python -m tests.evaluation.run_eval
 ```
 
 The runner writes `docs/evaluation-results.json` for ten questions covering documents, analytics, combined analysis, insufficient evidence, unauthorized access, and prompt injection.
+
+For an OpenAI-compatible live grounding run, set `PROVIDER_MODE=openai` and
+`OPENAI_API_KEY`, then run:
+
+```bash
+cd backend
+uv run python -m tests.evaluation.run_eval --live
+```
+
+Without live provider configuration, the command exits with a clear credential
+requirement instead of silently producing a provider report.
 
 ## Tests
 

@@ -11,13 +11,14 @@ Status: Active
 
 **Epic Alignment:** Technical case study: AI-powered pharma intelligence platform
 
-**Status:** Active
+**Status:** In Progress
 
 **Changelog**
 
 - 2026-11-26: Created initial implementation-ready MVP plan.
 - 2026-11-26: Recorded resolved repository, provider, demo setup, UI, and vertical-slice decisions.
 - 2026-11-26: Added project overview and assessment cutline; moved tenant/auth foundations ahead of data features.
+- 2026-11-27: Added remaining reliability, provider-evaluation, retry-failure coverage, and release-readiness work.
 
 ## Value Statement
 

@@ -1,5 +1,6 @@
 import httpx
 
+from app.core.observability import log_event
 from app.services.providers.deterministic import DeterministicLLMProvider
 
 
@@ -20,13 +21,30 @@ class OpenAICompatibleEmbeddingProvider:
     def embed_texts(self, texts: list[str]) -> list[list[float]]:
         if not texts:
             return []
-        response = httpx.post(
-            f"{self.base_url}/embeddings",
-            headers={"Authorization": f"Bearer {self.api_key}"},
-            json={"model": self.model_name, "input": texts},
-            timeout=60.0,
+        try:
+            response = httpx.post(
+                f"{self.base_url}/embeddings",
+                headers={"Authorization": f"Bearer {self.api_key}"},
+                json={"model": self.model_name, "input": texts},
+                timeout=60.0,
+            )
+            response.raise_for_status()
+        except Exception as exc:
+            log_event(
+                "provider.embedding_failed",
+                provider="openai-compatible",
+                model_name=self.model_name,
+                input_count=len(texts),
+                error_type=type(exc).__name__,
+            )
+            raise
+        log_event(
+            "provider.embedding_completed",
+            provider="openai-compatible",
+            model_name=self.model_name,
+            input_count=len(texts),
+            status_code=response.status_code,
         )
-        response.raise_for_status()
         payload = response.json()
         items = sorted(payload["data"], key=lambda row: row["index"])
         return [item["embedding"] for item in items]
@@ -61,6 +79,18 @@ class OpenAICompatibleLLMProvider:
                 timeout=60.0,
             )
             response.raise_for_status()
+            log_event(
+                "provider.llm_completed",
+                provider="openai-compatible",
+                model_name=self.model_name,
+                status_code=response.status_code,
+            )
             return response.json()["choices"][0]["message"]["content"]
-        except Exception:
+        except Exception as exc:
+            log_event(
+                "provider.llm_failed_fallback",
+                provider="openai-compatible",
+                model_name=self.model_name,
+                error_type=type(exc).__name__,
+            )
             return self._fallback.complete(system=system, user=user)

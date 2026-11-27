@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 
@@ -13,7 +14,29 @@ from app.services.providers.factory import get_embedding_provider, get_llm_provi
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help="Require and use configured OpenAI-compatible provider credentials",
+    )
+    args = parser.parse_args()
     settings = get_settings()
+    live_requested = args.live
+    if live_requested and not settings.use_openai():
+        print(
+            json.dumps(
+                {
+                    "provider_status": "skipped",
+                    "reason": (
+                        "Live evaluation requires PROVIDER_MODE=openai "
+                        "and OPENAI_API_KEY"
+                    ),
+                }
+            )
+        )
+        return 2
+
     client = TestClient(app)
     login = client.post(
         "/api/auth/login",
@@ -50,7 +73,9 @@ def main() -> int:
             checks.append(bool(payload.get("analytics")))
         if item.get("expect_insufficient"):
             text = (payload.get("answer") or "").lower()
-            checks.append("enough authorized document evidence" in text or "insufficient" in text)
+            checks.append(
+                "enough authorized document evidence" in text or "insufficient" in text
+            )
         item_pass = ok and all(checks) if checks else ok
         passed += int(item_pass)
         results.append(
@@ -73,6 +98,7 @@ def main() -> int:
             "llm": llm.model_name,
             "provider_mode": settings.provider_mode,
         },
+        "provider_status": "live" if live_requested else "deterministic",
         "passed": passed,
         "total": len(questions),
         "results": results,

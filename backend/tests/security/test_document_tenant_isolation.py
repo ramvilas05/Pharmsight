@@ -12,7 +12,6 @@ from app.domain.models.document import Document
 from app.main import app
 from app.services.retrieval.retrieval_service import RetrievalService
 
-
 TENANT_A = UUID("10000000-0000-4000-8000-000000000001")
 TENANT_B = UUID("10000000-0000-4000-8000-000000000002")
 

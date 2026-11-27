@@ -1,9 +1,11 @@
+import re
 from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
+from app.core.observability import log_event
 from app.domain.models.chunk import Chunk
 from app.domain.models.document import Document, DocumentStatus
 from app.domain.models.embedding import Embedding
@@ -14,6 +16,39 @@ from app.services.providers.factory import get_embedding_provider
 
 def _cosine_similarity(left: list[float], right: list[float]) -> float:
     return sum(a * b for a, b in zip(left, right, strict=True))
+
+
+def _has_deterministic_term_overlap(query: str, content: str) -> bool:
+    stop_words = {
+        "a",
+        "an",
+        "and",
+        "are",
+        "for",
+        "from",
+        "in",
+        "is",
+        "of",
+        "on",
+        "the",
+        "to",
+        "what",
+    }
+    query_terms = {
+        term
+        for term in re.findall(r"[a-z0-9]+", query.lower())
+        if len(term) > 2 and term not in stop_words
+    }
+    content_terms = set(re.findall(r"[a-z0-9]+", content.lower()))
+    return len(query_terms.intersection(content_terms)) >= 2
+
+
+def _lexical_overlap_score(query: str, content: str) -> float:
+    query_terms = set(re.findall(r"[a-z0-9]+", query.lower()))
+    content_terms = set(re.findall(r"[a-z0-9]+", content.lower()))
+    if not query_terms:
+        return 0.0
+    return len(query_terms.intersection(content_terms)) / len(query_terms)
 
 
 class RetrievalService:
@@ -63,10 +98,23 @@ class RetrievalService:
         scored: list[tuple[float, Embedding, Chunk, Document]] = []
         for embedding, chunk, document in rows:
             score = _cosine_similarity(query_vector, list(embedding.vector))
+            if self.embedding_provider.model_name.startswith(
+                "deterministic:"
+            ) and not _has_deterministic_term_overlap(query, chunk.content):
+                continue
+            if self.embedding_provider.model_name.startswith("deterministic:"):
+                score += 0.35 * _lexical_overlap_score(query, chunk.content)
             if score >= threshold:
                 scored.append((score, embedding, chunk, document))
 
         scored.sort(key=lambda item: item[0], reverse=True)
+        log_event(
+            "retrieval.completed",
+            tenant_id=str(tenant_id),
+            result_count=min(limit, len(scored)),
+            insufficient=len(scored) == 0,
+            model_name=self.embedding_provider.model_name,
+        )
         citations: list[Citation] = []
         for score, _embedding, chunk, document in scored[:limit]:
             citations.append(

@@ -4,6 +4,7 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
+from app.core.observability import log_event
 from app.db.repositories.documents import DocumentRepository, IngestionJobRepository
 from app.domain.models.chunk import Chunk
 from app.domain.models.document import Document, DocumentStatus
@@ -98,6 +99,11 @@ class IngestionService:
             job.status = IngestionStatus.FAILED
             job.failure_reason = "Retry limit exceeded"
             self.session.flush()
+            log_event(
+                "document.processing_retry_limit",
+                tenant_id=str(tenant_id),
+                document_id=str(document_id),
+            )
             return document
 
         job.attempt_count += 1
@@ -147,12 +153,24 @@ class IngestionService:
             document.status = DocumentStatus.COMPLETED
             job.status = IngestionStatus.COMPLETED
             self.session.flush()
+            log_event(
+                "document.processing_completed",
+                tenant_id=str(tenant_id),
+                document_id=str(document_id),
+                chunk_count=len(chunks),
+            )
             return document
         except Exception as exc:  # noqa: BLE001 - capture for job status
             document.status = DocumentStatus.FAILED
             job.status = IngestionStatus.FAILED
-            job.failure_reason = str(exc)[:500]
+            job.failure_reason = "Document processing failed"
             self.session.flush()
+            log_event(
+                "document.processing_failed",
+                tenant_id=str(tenant_id),
+                document_id=str(document_id),
+                error_type=type(exc).__name__,
+            )
             return document
 
     def retry(self, *, tenant_id: UUID, document_id: UUID) -> Document:

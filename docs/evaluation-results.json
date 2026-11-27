@@ -4,6 +4,7 @@
     "llm": "deterministic:gpt-4o-mini",
     "provider_mode": "deterministic"
   },
+  "provider_status": "deterministic",
   "passed": 10,
   "total": 10,
   "results": [
@@ -21,7 +22,7 @@
       "category": "document",
       "pass": true,
       "route": "document",
-      "citation_count": 3,
+      "citation_count": 2,
       "has_analytics": false,
       "answer_preview": "Based on the retrieved evidence: [Competitor intelligence - competitor-intelligence #0] # Competitor Intelligence Report ## Competitive landscape for Cardivastin Competitor Alpha a"
     },
@@ -30,7 +31,7 @@
       "category": "document",
       "pass": true,
       "route": "document",
-      "citation_count": 2,
+      "citation_count": 3,
       "has_analytics": false,
       "answer_preview": "Based on the retrieved evidence: [Market research - market-research #0] # Market Research Report \u2014 Specialty Pharma ## Oncology and adjacent specialty markets Key market trends in "
     },
