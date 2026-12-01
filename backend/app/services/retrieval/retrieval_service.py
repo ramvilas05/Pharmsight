@@ -126,6 +126,7 @@ class RetrievalService:
                     ordinal=chunk.ordinal,
                     score=round(float(score), 4),
                     excerpt=chunk.content[:500],
+                    content=chunk.content,
                 )
             )
 

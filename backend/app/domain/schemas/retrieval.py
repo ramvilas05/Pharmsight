@@ -9,6 +9,8 @@ class Citation(BaseModel):
     ordinal: int
     score: float
     excerpt: str
+    # Full chunk text for prompt building; never serialized to clients.
+    content: str = Field(default="", exclude=True)
 
 
 class DocumentEvidence(BaseModel):

@@ -61,7 +61,8 @@ class RAGService:
         context_lines = []
         for citation in evidence.citations:
             context_lines.append(
-                f"[{citation.document_title} #{citation.ordinal}] {citation.excerpt}"
+                f"[{citation.document_title} #{citation.ordinal}] "
+                f"{citation.content or citation.excerpt}"
             )
         user_prompt = (
             f"User question:\n{question}\n\n"

@@ -1,18 +1,22 @@
 FROM node:22-alpine AS frontend-build
 
 WORKDIR /workspace/frontend
-COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci
-COPY frontend/ .
+COPY frontend/package.json frontend/package-lock.json* ./
+RUN npm install
+COPY frontend/ ./
 RUN npm run build
 
 FROM python:3.12-slim-bookworm
 
 WORKDIR /app
 ENV PYTHONUNBUFFERED=1 \
-    PYTHONPATH=/opt/pydeps:/app
+    PYTHONPATH=/app
 
-COPY docker/python-packages /opt/pydeps
+RUN pip install --no-cache-dir "uv>=0.6,<1"
+COPY backend/pyproject.toml backend/uv.lock ./
+RUN uv sync --frozen --no-dev
+ENV PATH="/app/.venv/bin:$PATH"
+
 COPY backend/app ./app
 COPY backend/alembic.ini ./alembic.ini
 COPY --from=frontend-build /workspace/frontend/dist ./frontend/dist
