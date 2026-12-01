@@ -15,7 +15,15 @@ Default `PROVIDER_MODE=deterministic` runs without an OpenAI key. Set `PROVIDER_
 docker compose up --build
 ```
 
-Compose starts `pgvector/pgvector:pg16`, applies migrations, and seeds two tenants before the API listens on port 8000.
+Compose runs three containers:
+
+| Service | Image / build | URL |
+|---|---|---|
+| `frontend` | `frontend/Dockerfile` — React build served by nginx, proxies `/api` to the backend | http://localhost:3000 |
+| `backend` | `backend/Dockerfile` — FastAPI; applies migrations and seeds two tenants on start | http://localhost:8000 (OpenAPI at `/docs`) |
+| `postgres` | `pgvector/pgvector:pg16` | `localhost:55432` |
+
+Open http://localhost:3000 to use the app. Rebuild a single service with `docker compose up -d --build frontend` (or `backend`).
 
 Local development:
 

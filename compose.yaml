@@ -1,8 +1,18 @@
 services:
-  app:
+  frontend:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ./frontend
+      network: host
+    ports:
+      - "3000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
       network: host
     ports:
       - "8000:8000"
@@ -13,15 +23,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ready', timeout=3)\"",
-        ]
-      interval: 10s
-      timeout: 5s
-      retries: 10
+    restart: unless-stopped
 
   postgres:
     image: pgvector/pgvector:pg16
@@ -38,6 +40,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
 
 volumes:
   postgres_data:
